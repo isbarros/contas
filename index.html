@@ -168,17 +168,25 @@ function carregar(){
 }
 function configurar(msg){
  st.travado=false;fechar();
+ var rasc={};try{rasc=JSON.parse(localStorage.getItem('contas-rascunho')||'{}')||{}}catch(e){}
  document.body.classList.add('cfgmode');
- $('main').innerHTML='<div class="cfg"><h2>Conectar o app</h2><p>Uma vez só neste celular. O endereço e a chave estão no passo a passo e no menu <b>App de contas</b> da planilha.</p>'+
+ $('main').innerHTML='<div class="cfg"><h2>Conectar o app</h2><p>Uma vez só neste celular. O endereço e a chave estão no passo a passo e no menu <b>App de contas</b> da planilha. O que for colado fica guardado aqui, mesmo se sair do app para copiar a outra parte. Também dá para colar o endereço e a chave juntos, num campo só.</p>'+
   (msg?'<div class="aviso" style="display:block;margin:0 0 14px;background:#FDE1DF">'+esc(msg)+'</div>':'')+
-  '<div class="f"><label for="cU">Endereço do serviço (termina em /exec)</label><input id="cU" type="url" value="'+esc(cfg.url||'')+'" placeholder="https://script.google.com/macros/s/…/exec"></div>'+
-  '<div class="f"><label for="cK">Chave do app</label><input id="cK" value="'+esc(cfg.chave||'')+'" autocapitalize="characters" autocomplete="off"></div>'+
+  '<div class="f"><label for="cU">Endereço do serviço (termina em /exec)</label><input id="cU" type="url" value="'+esc(cfg.url||rasc.url||'')+'" placeholder="https://script.google.com/macros/s/…/exec"></div>'+
+  '<div class="f"><label for="cK">Chave do app</label><input id="cK" value="'+esc(cfg.chave||rasc.chave||'')+'" autocapitalize="characters" autocomplete="off"></div>'+
   '<button class="btn save" id="cOk">Conectar</button></div>';
+ function separar(){
+  var t=$('cU').value+' '+$('cK').value,mu=t.match(/https:\/\/script\.google\.com\/macros\/s\/[^\s\/]+\/exec/);
+  if(mu&&$('cU').value.trim()!==mu[0]){var resto=t.replace(mu[0],' ').match(/\b[A-Z0-9]{32}\b/);$('cU').value=mu[0];if(resto)$('cK').value=resto[0]}
+  else if(!mu){var mk=$('cU').value.match(/\b[A-Z0-9]{32}\b/);if(mk&&!$('cK').value.trim()){$('cK').value=mk[0];$('cU').value=$('cU').value.replace(mk[0],'').trim()}}
+  try{localStorage.setItem('contas-rascunho',JSON.stringify({url:$('cU').value.trim(),chave:$('cK').value.trim()}))}catch(e){}
+ }
+ $('cU').oninput=separar;$('cK').oninput=separar;
  $('cOk').onclick=function(){
   var u=$('cU').value.trim(),k=$('cK').value.trim().replace(/\s+/g,'');
   if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)){alert('Confira o endereço: ele começa com https://script.google.com/macros/s/ e termina em /exec');return}
   if(k.length<10){alert('Confira a chave.');return}
-  cfg={url:u,chave:k};ls('contas-config',cfg);
+  cfg={url:u,chave:k};ls('contas-config',cfg);try{localStorage.removeItem('contas-rascunho')}catch(e){}
   $('main').innerHTML='<div class="empty">Conectando…</div>';
   api('carregar',[st.ano,st.mes+1]).then(function(res){guardar(res);toast('App conectado!');if(!EU)escolher(true);render()})
    .catch(function(e){configurar(e.message)});
